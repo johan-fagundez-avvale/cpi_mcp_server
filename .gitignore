@@ -28,8 +28,8 @@ dist/
 Thumbs.db
 
 # Secrets
-.env
-.env_docker
+#.env
+#.env_docker
 #logs
 cpi-mcp-server.log
 MCP_SERVER.json
