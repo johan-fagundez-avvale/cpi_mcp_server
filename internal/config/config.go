@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
@@ -44,6 +45,9 @@ type Config struct {
 	AEMBaseURL  *url.URL `mapstructure:"aem_base_url"`
 	AEMUsername string   `mapstructure:"aem_username"`
 	AEMPassword string   `mapstructure:"aem_password"`
+
+	BasicAuthUsername string          `mapstructure:"basic_auth_username"`
+	BasicAuthPassword string          `mapstructure:"basic_auth_password"`
 }
 
 var (
@@ -89,6 +93,8 @@ func Init() error {
 			"aem_base_url",
 			"aem_username",
 			"aem_password",
+			"basic_auth_username",
+			"basic_auth_password",
 		}
 
 		viper.SetEnvPrefix("mcp_cpi")
@@ -205,6 +211,51 @@ func AEMUsername() string {
 
 func AEMPassword() string {
 	return instance.AEMPassword
+}
+
+type vcapServices struct {
+	Xsuaa []struct {
+		Credentials struct {
+			ClientID     string `json:"clientid"`
+			ClientSecret string `json:"clientsecret"`
+		} `json:"credentials"`
+	} `json:"xsuaa"`
+}
+
+var (
+	xsuaaUser string
+	xsuaaPass string
+	xsuaaOnce sync.Once
+)
+
+func loadXSUAACreds() {
+	xsuaaOnce.Do(func() {
+		vcap := os.Getenv("VCAP_SERVICES")
+		if vcap == "" {
+			return
+		}
+		var vs vcapServices
+		if err := json.Unmarshal([]byte(vcap), &vs); err == nil && len(vs.Xsuaa) > 0 {
+			xsuaaUser = vs.Xsuaa[0].Credentials.ClientID
+			xsuaaPass = vs.Xsuaa[0].Credentials.ClientSecret
+		}
+	})
+}
+
+func BasicAuthUsername() string {
+	if instance.BasicAuthUsername != "" {
+		return instance.BasicAuthUsername
+	}
+	loadXSUAACreds()
+	return xsuaaUser
+}
+
+func BasicAuthPassword() string {
+	if instance.BasicAuthPassword != "" {
+		return instance.BasicAuthPassword
+	}
+	loadXSUAACreds()
+	return xsuaaPass
 }
 
 func (c *Config) checkRequired() error {

@@ -138,3 +138,13 @@ type DataStore struct {
 	NumberOfMessages        string `json:"numberOfMessages"`
 	NumberOfOverdueMessages string `json:"numberOfOverdueMessages"`
 }
+
+type KeystoreEntry struct {
+	Alias          string `json:"alias"`
+	Hexalias       string `json:"hexalias"`
+	KeyType        string `json:"keyType"`
+	KeySize        string `json:"keySize"`
+	ValidNotBefore string `json:"validNotBefore"`
+	ValidNotAfter  string `json:"validNotAfter"`
+}
+

@@ -1,0 +1,22 @@
+{
+  "xsappname": "avvale-cpi-mcp-server",
+  "tenant-mode": "dedicated",
+  "authorities": [
+    "$XSAPPNAME.user"
+  ],
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.user",
+      "description": "MCP Server User Access"
+    }
+  ],
+  "role-templates": [
+    {
+      "name": "MCPServerUser",
+      "description": "Allows access to the SAP CPI MCP Server",
+      "scope-references": [
+        "$XSAPPNAME.user"
+      ]
+    }
+  ]
+}

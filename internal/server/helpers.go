@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"cpi-mcp-server/internal/client"
 )
 
@@ -198,3 +199,15 @@ func convertDataStore(dataStore client.DataStore) DataStore {
 		NumberOfOverdueMessages: dataStore.NumberOfOverdueMessages,
 	}
 }
+
+func convertKeystoreEntry(entry client.KeystoreEntry) KeystoreEntry {
+	return KeystoreEntry{
+		Alias:          entry.Alias,
+		Hexalias:       entry.Hexalias,
+		KeyType:        entry.KeyType,
+		KeySize:        fmt.Sprintf("%v", entry.KeySize),
+		ValidNotBefore: entry.ValidNotBefore,
+		ValidNotAfter:  entry.ValidNotAfter,
+	}
+}
+

@@ -1,0 +1,14 @@
+{
+  "welcomeFile": "/sse",
+  "compression": {
+    "enabled": false
+  },
+  "routes": [
+    {
+      "source": "^/(.*)$",
+      "target": "/$1",
+      "destination": "mcp-backend",
+      "authenticationType": "xsuaa"
+    }
+  ]
+}

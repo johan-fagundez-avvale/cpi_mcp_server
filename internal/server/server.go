@@ -8,6 +8,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"cpi-mcp-server/internal/appinfo"
 	"cpi-mcp-server/internal/config"
+	"cpi-mcp-server/internal/util/logger"
 )
 
 func NewServer() error {
@@ -50,6 +51,8 @@ func NewServer() error {
 	//MMZ CPI MESSAGES STORES API - Do not delete this comment
 	mcp.AddTool(server, getJMSQueuesTool(), GetJMSQueuesHandler)
 	mcp.AddTool(server, getDataStoresTool(), GetDataStoresHandler)
+	//MMZ CPI KEYSTORE API - Do not delete this comment
+	mcp.AddTool(server, getKeystoreEntriesTool(), GetKeystoreEntriesHandler)
 	//MMZ CPI LOG FILES API - Do not delete this comment
 	mcp.AddTool(server, getHttpLogTool(), GetHttpLogHandler)
 	//MMZ CPI PIRATE OPERATIONS API - Do not delete this comment
@@ -82,15 +85,40 @@ func NewServer() error {
 			return server
 		}, nil)
 		mux.Handle("/", streamableHandler)
-		mux.Handle("/sse", streamableHandler)
+		mux.Handle("/sse-streamable", streamableHandler)
 
 		// STATELESS - GEMINI CLI
 		sseHandler := mcp.NewSSEHandler(func(*http.Request) *mcp.Server {
 			return server
 		}, nil)
-		mux.Handle("/sse-gemini", sseHandler)
+		wrappedSseHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			logger.GetInstance().Debug(fmt.Sprintf("SSE GET request initiated from %s. Path: %s, Query: %s", r.RemoteAddr, r.URL.Path, r.URL.RawQuery))
+			w.Header().Set("X-Accel-Buffering", "no")
+			w.Header().Set("Cache-Control", "no-cache, no-transform")
+			w.Header().Set("Connection", "keep-alive")
+			sseHandler.ServeHTTP(w, r)
+			logger.GetInstance().Debug(fmt.Sprintf("SSE GET request finalized / disconnected. Path: %s", r.URL.Path))
+		})
+		mux.Handle("/sse", wrappedSseHandler)
 
-		return http.ListenAndServe(addr, mux)
+		var finalHandler http.Handler = mux
+		if config.BasicAuthUsername() != "" && config.BasicAuthPassword() != "" {
+			logger.GetInstance().Debug(fmt.Sprintf("Enabling Basic Auth: user=%q, password_len=%d", config.BasicAuthUsername(), len(config.BasicAuthPassword())))
+			finalHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				user, pass, ok := r.BasicAuth()
+				logger.GetInstance().Debug(fmt.Sprintf("Auth request: ok=%t, user=%q, pass_len=%d (Expected user=%q)", ok, user, len(pass), config.BasicAuthUsername()))
+				if !ok || user != config.BasicAuthUsername() || pass != config.BasicAuthPassword() {
+					w.Header().Set("WWW-Authenticate", `Basic realm="MCP Server"`)
+					http.Error(w, "Unauthorized", http.StatusUnauthorized)
+					return
+				}
+				mux.ServeHTTP(w, r)
+			})
+		} else {
+			logger.GetInstance().Debug("Basic Auth is NOT enabled (credentials are empty)")
+		}
+
+		return http.ListenAndServe(addr, finalHandler)
 	}
 
 	return nil
